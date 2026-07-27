@@ -1,15 +1,24 @@
-import streamlit as st
-import cv2
+import os
+import subprocess
+import sys
+
+# 必要ライブラリの自動インストール（ requirements.txt の代わり ）
+try:
+    import cv2
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "opencv-python-headless", "pandas"])
+    import cv2
+
 import numpy as np
-import tempfile
 import pandas as pd
+import streamlit as st
+import tempfile
 
 # ページ基本設定
 st.set_page_config(page_title="線香花火 火花自動カウンター", page_icon="🎆", layout="wide")
 st.title("🎆 線香花火 火花自動カウントアプリ")
 st.markdown("アップロードされた動画から各コマの火花を自動検出し、数と推移をグラフ化します。")
 
-# サイドバー設定
 st.sidebar.header("⚙️ 検出パラメータ設定")
 threshold_val = st.sidebar.slider("明るさのしきい値 (0-255)", 0, 255, 200)
 min_area = st.sidebar.slider("最小火花面積", 1, 100, 3)
@@ -46,8 +55,7 @@ if uploaded_file is not None:
         frame_idx = 0
         while cap.isOpened():
             ret, frame = cap.read()
-            if not ret: 
-                break
+            if not ret: break
 
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             _, thresh = cv2.threshold(gray, threshold_val, 255, cv2.THRESH_BINARY)
@@ -61,18 +69,16 @@ if uploaded_file is not None:
                 if min_area <= area <= max_area:
                     spark_count += 1
                     (x, y), radius = cv2.minEnclosingCircle(cnt)
-                    cv2.circle(annotated, (int(x), int(y)), int(radius)+2, (0, 255, 0), 2)
+                    cv2.circle(annotated, (int(x), int(y)), int(radius)+2, (0,255,0), 2)
             
             frame_counts.append(spark_count)
-            timestamps.append(frame_idx / fps if fps > 0 else frame_idx)
+            timestamps.append(frame_idx/fps if fps>0 else frame_idx)
 
             if frame_idx % 10 == 0 or frame_idx == total_frames - 1:
-                progress_bar.progress(min((frame_idx + 1) / total_frames, 1.0))
-                status_text.text(f"解析中... {frame_idx + 1} / {total_frames}")
-                
-                # Streamlit最新バージョン対応: width='stretch' を使用
-                orig_ph.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), channels="RGB", width="stretch")
-                det_ph.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), channels="RGB", width="stretch")
+                progress_bar.progress(min((frame_idx+1)/total_frames, 1.0))
+                status_text.text(f"解析中... {frame_idx+1}/{total_frames}")
+                orig_ph.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), channels="RGB", use_container_width=True)
+                det_ph.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), channels="RGB", use_container_width=True)
 
             frame_idx += 1
 
